@@ -67,15 +67,31 @@ int cmd_script(int argc, char **argv)
         return -1;
     }
     int repeat = 1;
-    if (argc >= 4 && strcmp(argv[2], "repeat") == 0)
-        repeat = atoi(argv[3]);
+    int end = argc;
 
-    /* rejoin argv[1..] in case the quoting didn't survive */
+    /* consume trailing "repeat N" (option, but if present it must be last) */
+    if (argc >= 4 && strcmp(argv[argc-2], "repeat") == 0) {
+        repeat = atoi(argv[argc-1]);
+        end = argc - 2;
+    }
+
+    /* Rejoin argv[1..end) with spaces, stripping surrounding quotes.
+     * The UART tokenizer splits on spaces, so `script "a; b" repeat 2`
+     * arrives as multiple tokens; joining reconstructs the sequence. */
     char prog[256] = "";
-    for (int i = 1; i < argc; i++) {
-        if (i > 1 && strchr(argv[i], ' ')) { /* tokens already separated; keep space */ }
-        strncat(prog, argv[i], sizeof(prog) - strlen(prog) - 1);
-        if (i < argc - 1) strncat(prog, " ", 1);
+    for (int i = 1; i < end; i++) {
+        size_t tlen = strlen(argv[i]);
+        char tmp[64];
+        if (tlen >= 2 && ((argv[i][0] == '"' && argv[i][tlen-1] == '"') ||
+                          (argv[i][0] == '\'' && argv[i][tlen-1] == '\''))) {
+            memcpy(tmp, argv[i] + 1, tlen - 2);
+            tmp[tlen - 2] = '\0';
+        } else {
+            memcpy(tmp, argv[i], tlen + 1);
+        }
+        size_t used = strlen(prog);
+        if (used) { prog[used++] = ' '; prog[used] = '\0'; }
+        strncat(prog, tmp, sizeof(prog) - strlen(prog) - 1);
     }
     return run_sequence(prog, repeat);
 }

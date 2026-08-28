@@ -29,7 +29,7 @@ int cmd_led(int argc, char **argv)
     led_init();
 
     if (argc < 2) {
-        printf("usage: led on | off | blink <ms> | breath\n");
+        printf("usage: led on | off | blink <ms> [count] | breath [cycles]\n");
         return -1;
     }
 
@@ -38,15 +38,22 @@ int cmd_led(int argc, char **argv)
 
     if (strcmp(argv[1], "blink") == 0 && argc >= 3) {
         unsigned ms = (unsigned)strtoul(argv[2], NULL, 10);
-        printf("led blinking every %u ms... press ^C to stop\n", ms);
-        for (;;) {
+        unsigned count = (argc >= 4) ? (unsigned)strtoul(argv[3], NULL, 10) : 0; /* 0 = infinite */
+        printf("led blinking every %u ms", ms);
+        if (count) printf(" (%u times)", count);
+        printf("... press ^C to stop\n");
+        unsigned i = 0;
+        while (!count || i < count) {
             led_on();  esp_rom_delay_us(ms * 1000);
             led_off(); esp_rom_delay_us(ms * 1000);
+            i++;
         }
+        return 0;
     }
 
     if (strcmp(argv[1], "breath") == 0) {
         /* LEDC PWM fade — a "high-level" semantic on top of the same pin */
+        unsigned cycles = (argc >= 3) ? (unsigned)strtoul(argv[2], NULL, 10) : 0; /* 0 = infinite */
         ledc_timer_config_t t = {
             .speed_mode = LEDC_LOW_SPEED_MODE,
             .timer_num  = LEDC_TIMER_0,
@@ -66,12 +73,15 @@ int cmd_led(int argc, char **argv)
         };
         ledc_channel_config(&c);
         printf("led breathing... press ^C to stop\n");
-        for (;;) {
+        unsigned cy = 0;
+        while (!cycles || cy < cycles) {
             for (int d = 0; d <= 255; d++) { ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, d); ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0); esp_rom_delay_us(5000); }
             for (int d = 255; d >= 0; d--) { ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, d); ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0); esp_rom_delay_us(5000); }
+            cy++;
         }
+        return 0;
     }
 
-    printf("usage: led on | off | blink <ms> | breath\n");
+    printf("usage: led on | off | blink <ms> [count] | breath [cycles]\n");
     return -1;
 }

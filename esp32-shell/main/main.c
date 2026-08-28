@@ -79,16 +79,23 @@ static void shell_loop(void)
     char line[LINE_BUF_MAX];
 
     printf("\nESP32-Shell — booted %u. Type `help`.\n", (unsigned)esp_get_free_heap_size());
+    printf("esp32> ");
+    fflush(stdout);
 
     while (1) {   /* single loop: read commands AND run background tasks */
-        if (console_poll_line(line, sizeof(line)) >= 0) {
+        int len = console_poll_line(line, sizeof(line));
+        if (len >= 0) {
             char *argv[16];
             int argc = 0;
             char *save = NULL;
             for (char *tok = strtok_r(line, " \t", &save); tok; tok = strtok_r(NULL, " \t", &save)) {
                 if (argc < 16) argv[argc++] = tok;
             }
-            if (argc > 0) shell_exec(argc, argv);
+            if (argc > 0) {
+                shell_exec(argc, argv);
+                printf("esp32> ");       /* machine-readable prompt for host bridges */
+                fflush(stdout);
+            }
         }
         sched_run((unsigned)(esp_timer_get_time() / 1000));
     }
