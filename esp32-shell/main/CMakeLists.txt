@@ -1,0 +1,17 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "shell/shell.c"
+        "script/script.c"
+        "layers/cmd_ioreg.c"
+        "layers/cmd_gpio.c"
+        "layers/cmd_adc.c"
+        "layers/cmd_led.c"
+        "sched/sched.c"
+    INCLUDE_DIRS
+        "."
+        "shell"
+        "script"
+        "layers"
+        "sched"
+)
